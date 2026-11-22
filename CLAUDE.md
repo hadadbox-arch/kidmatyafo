@@ -30,3 +30,6 @@ until Amir approves the texts.
 
 ## 3D plans: area names start off (Amir, 19 Nov 2026)
 Every 3D plan opens with the area names off and the cm figures off; the Areas and cm switches turn them on. Do not ship a 3D page with Areas on by default.
+
+## Inside walk in the penthouse 3D plan (22 Nov 2026)
+`penthouse/3d.html` has a full-width 'Walk inside' button under the view buttons: eye-level camera, full-height walls, drag to look, pad / arrow keys / wheel to walk (no collisions). Added to the built page by `tools/walk_patch.py penthouse/3d.html "Walk inside" "Views" -2.6,1.6,-1.0 -3.2,1.55,-1.6`; run it again after a rebuild of the 3D page.

@@ -33,6 +33,15 @@
   nav { position:fixed; left:0; right:0; bottom:0; z-index:3; padding:10px 12px calc(12px + env(safe-area-inset-bottom));
         background:linear-gradient(to top, var(--bg) 62%, rgba(240,237,228,0)); }
   .chips { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:7px; padding:6px 2px 8px; }
+  .chips button.wide { grid-column:1 / -1; padding:8px 4px; }
+  #walk { display:none; align-items:center; flex-wrap:wrap; gap:5px; padding:6px 2px 8px; user-select:none; -webkit-user-select:none; direction:ltr; }
+  #walk button { width:34px; height:34px; padding:0; font-size:13px; letter-spacing:0; touch-action:none; -webkit-tap-highlight-color:transparent; flex:none; }
+  #walk button:active { background:var(--ink); color:var(--bg); }
+  #walk button.x { width:auto; padding:0 10px; font-size:10px; letter-spacing:.1em; }
+  #walk .sp { flex:1; }
+  @media (max-width:360px) { #walk { gap:3px; } #walk button { width:29px; height:32px; } #walk button.x { padding:0 6px; } #walkH { display:none; } }
+  #walkH { font-size:10px; letter-spacing:.06em; min-width:44px; text-align:center; font-variant-numeric:tabular-nums; }
+  html.eye .lab, html.eye .dimlab { display:none !important; }
   button.roof { border:3px solid var(--green); padding:8px 2px; color:var(--green); font-weight:600; }
   button.roof.on { border-color:var(--ink); color:var(--bg); }
   button { font:inherit; font-size:11px; letter-spacing:.1em; text-transform:uppercase; font-weight:500; color:var(--ink);
@@ -1215,9 +1224,18 @@ function slab(pts, holes, f, thick, group) {
   for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - r.x0) / (r.x1 - r.x0), 1 - ((-pos.getY(i)) - r.z0) / (r.z1 - r.z0));
   const mesh = new THREE.Mesh(g, [floorMat(f), M.slabSide]); mesh.rotation.x = -Math.PI / 2; mesh.position.y = -thick; mesh.receiveShadow = true; group.add(mesh);
 }
+const CUTBARS = [];
+function topUp(list, G) { list.forEach(f => { if (f.x0 === undefined) return; const cx = (f.x0 + f.x1) / 2, cz = (f.z0 + f.z1) / 2, w0 = f.x1 - f.x0, d0 = f.z1 - f.z0, ax = w0 > d0, H = FULL - .02;
+  const doorTop = (mat, y0) => { box(f, y0, 2.1 - y0, mat, G, false); box({ x0:f.x0 - (ax ? 0 : .05), x1:f.x1 + (ax ? 0 : .05), z0:f.z0 - (ax ? .05 : 0), z1:f.z1 + (ax ? .05 : 0) }, 2.1, H - 2.1, M.wall, G, false); };
+  if (f.t === 'panel') { if (f.m === 'grey') return doorTop(std('#8B8E90', { roughness:.55, metalness:.25 }), 1.497); const cc = f.m === 'conc'; if (cc && !M.conc) return; box(f, 1.497, H - 1.497, cc ? M.conc : M.oak, G, false);
+    if (cc) { for (let y = 1.5; y < H - .02; y += .1) lbox(w0 + .003, .005, d0 + .003, cx, y, cz, M.concJ, G, false); } else { const len = ax ? w0 : d0, st = f.s || .6, hh = H - 1.497, ym = 1.497 + hh / 2; for (let q = st; q < len - .08; q += st) ax ? lbox(.008, hh, d0 + .004, f.x0 + q, ym, cz, M.ashJ, G, false) : lbox(w0 + .004, hh, .008, cx, ym, f.z0 + q, M.ashJ, G, false); } }
+  else if (f.t === 'door' || f.t === 'doorw' || f.t === 'door2') doorTop(M.doorW, 1.44);
+  else if (f.t === 'curtain') box(ax ? { x0:f.x0, x1:f.x1, z0:cz - .03, z1:cz + .03 } : { x0:cx - .03, x1:cx + .03, z0:f.z0, z1:f.z1 }, 1.44, H - 1.5, M.curtain, G, false);
+  else if (f.t === 'tall' || f.t === 'ktall') box(f, 1.42, 2.4 - 1.42, M.walnut, G, false);
+}); }
 function glazing(r, y0, y1, group) {
   box(r, y0, y1 - y0, M.glass, group, false);
-  const e = { x0:r.x0 - .02, x1:r.x1 + .02, z0:r.z0 - .02, z1:r.z1 + .02 }; const e2 = { x0:r.x0 - .035, x1:r.x1 + .035, z0:r.z0 - .035, z1:r.z1 + .035 }; box(e2, y1, .05, M.frame, group, false); if (y0 < .01) box(e2, 0, .05, M.frame, group, false);
+  const e = { x0:r.x0 - .02, x1:r.x1 + .02, z0:r.z0 - .02, z1:r.z1 + .02 }; const e2 = { x0:r.x0 - .035, x1:r.x1 + .035, z0:r.z0 - .035, z1:r.z1 + .035 }; { const cb = box(e2, y1, .05, M.frame, group, false); if (y1 < FULL - .5) CUTBARS.push(cb); } if (y0 < .01) box(e2, 0, .05, M.frame, group, false);
   if (!r.ax) return; const ax = r.ax === 'x', a0 = ax ? r.x0 : r.z0, a1 = ax ? r.x1 : r.z1, c = ax ? (r.z0 + r.z1) / 2 : (r.x0 + r.x1) / 2, h = y1 - y0, ym = (y0 + y1) / 2;
   const post = (p, w, d) => ax ? lbox(w, h, d, p, ym, c, M.frame, group, false) : lbox(d, h, w, c, ym, p, M.frame, group, false);
   [a0, a1].forEach(p => post(p, .07, .1)); (r.th || []).forEach(p => post(p, .14, .14)); (r.tn || []).forEach(p => post(p, .06, .09));
@@ -1499,7 +1517,7 @@ function lighting(list, g) {
 }
 
 // ---------- level 0, cut at 1.3 m
-slab(D.interior, null, D.floor, .3, L0); D.terraces.forEach(t => slab(t, null, D.floor, .3, L0));
+slab(D.interior, null, D.floor, .3, L0); { const cm = new THREE.MeshBasicMaterial({ color:0xE9E5DC, side:THREE.DoubleSide }); extrude(shapeOf(D.interior), .06, [cm, cm], FULL - .01, UP, false); } D.terraces.forEach(t => slab(t, null, D.floor, .3, L0));
 D.walls.forEach(w => { const s = shapeOf(w.o, w.h); extrude(s, CUT + (w.r ? RAISE : 0), [M.cap, M.wall], 0, L0); extrude(s, FULL - CUT - .02, [M.wall, M.wall], CUT + .01, UP); });
 if (D.westWall) (function () { const r = D.westWall, gl = { x0:(r.x0 + r.x1) / 2 - .03, x1:(r.x0 + r.x1) / 2 + .03, z0:r.z0, z1:r.z1, ax:'z', tn:D.westTn };
   box(r, 0, .7, M.wall, L0); glazing(gl, .7, CUT - .03, L0); glazing(gl, CUT + .04, 2.3, UP); box(r, 2.34, FULL - 2.35, M.wall, UP); })();
@@ -1509,10 +1527,10 @@ function glassAt(r, G) { const s0 = r.sill || 0; if (s0) { const ax = r.ax === '
 D.glass.forEach(r => { glassAt(r, r.r ? LR : L0); glazing(r, CUT + .04, FULL - .04, UP); });
 function railAt(r, G) { box(r, 0, 1.05, M.glass, G, false); box({ x0:r.x0 - .012, x1:r.x1 + .012, z0:r.z0 - .012, z1:r.z1 + .012 }, 1.05, .025, M.frame, G, false); }
 D.rail.forEach(r => railAt(r, L0));
-furnish(D.furn, L0); planting(D.plants, D.planters, L0); lighting(D.lights, L0);
+furnish(D.furn, L0); topUp(D.furn, UP); planting(D.plants, D.planters, L0); lighting(D.lights, L0);
 // turned groups: pieces that follow a wall which is not square to the sheet (origin, angle, own lists in local metres)
 (D.rot || []).forEach(q => { const G = new THREE.Group(); G.position.set(q.x, q.y || 0, q.z); G.rotation.y = q.a; L0.add(G);
-  (q.glass || []).forEach(r => glassAt(r, G)); (q.rail || []).forEach(r => railAt(r, G)); furnish(q.furn || [], G);
+  (q.glass || []).forEach(r => glassAt(r, G)); (q.rail || []).forEach(r => railAt(r, G)); furnish(q.furn || [], G); { const GU = new THREE.Group(); GU.position.copy(G.position); GU.rotation.y = q.a; UP.add(GU); (q.glass || []).forEach(r => glazing(r, CUT + .04, FULL - .04, GU)); topUp(q.furn || [], GU); }
   if ((q.plants || []).length || (q.planters || []).length) planting(q.plants || [], q.planters || [], G); lighting(q.lights || [], G); });
 // a pool standing on the terrace: tiled walls, water just under the rim
 if (D.pool) { const P = D.pool, sh = roundPath(P.outer, .3, new THREE.Shape()); sh.holes.push(roundPath(P.inner, .22, new THREE.Path()));
@@ -1560,8 +1578,22 @@ const VIEWS = [
   { id:'pool', box:[-.6, 2.0, 6.5, 7.4], t:'Pool', z:1.2, pos:[-19, 25, 29], tgt:[0, 0, 0], hl:true },
   { id:'bedrooms', box:[-.7, -7.3, 7.2, 1.5], t:'Bedrooms', z:1.02, pos:[22, 40, -21], tgt:[0, 0, 0] },
   { id:'terrace', box:[-7.3, -7.3, 7.2, 7.4], t:'Terrace', z:1.7, pos:[5, 33, 30], tgt:[0, 0, 0] },
+  { id:'eye', t:'Walk inside', pos:[-2.6,1.6,-1.0], tgt:[-3.2,1.55,-1.6], eye:true },
 ];
-const chips = document.getElementById('chips'); let anim = null;
+const chips = document.getElementById('chips'); let anim = null, EYE = false;
+const walkEl = document.createElement('div'); walkEl.id = 'walk';
+walkEl.innerHTML = '<button class="x" data-x="1">&#8249; Views</button><span class="sp"></span><button data-k="d" aria-label="Lower">&minus;</button><span id="walkH"></span><button data-k="u" aria-label="Higher">+</button><span class="sp"></span><button data-k="l" aria-label="Left">&#9664;</button><button data-k="f" aria-label="Forward">&#9650;</button><button data-k="b" aria-label="Back">&#9660;</button><button data-k="r" aria-label="Right">&#9654;</button>';
+{ const nv = document.querySelector('nav'); nv.insertBefore(walkEl, nv.querySelector('.note')); }
+walkEl.addEventListener('click', ev => { if (ev.target.dataset && ev.target.dataset.x) go(VIEWS[0]); });
+function walk(k, st) { const dir = new THREE.Vector3().subVectors(controls.target, camera.position); dir.y = 0; if (dir.lengthSq() < 1e-8) return; dir.normalize(); const o = new THREE.Vector3();
+  if (k === 'f') o.copy(dir).multiplyScalar(st); else if (k === 'b') o.copy(dir).multiplyScalar(-st); else if (k === 'l') o.set(dir.z, 0, -dir.x).multiplyScalar(st); else if (k === 'r') o.set(-dir.z, 0, dir.x).multiplyScalar(st);
+  else { const ny = Math.min(2.6, Math.max(.6, camera.position.y + (k === 'u' ? 1 : -1) * st * .35)); o.y = ny - camera.position.y; }
+  anim = null; camera.position.add(o); controls.target.add(o); document.getElementById('walkH').textContent = camera.position.y.toFixed(2) + ' m'; }
+let walkT = null; const walkStop = () => { clearInterval(walkT); walkT = null; };
+walkEl.addEventListener('pointerdown', ev => { const k = ev.target.dataset && ev.target.dataset.k; if (!k) return; ev.preventDefault(); walkStop(); walk(k, .14); walkT = setInterval(() => walk(k, .14), 60); });
+['pointerup', 'pointercancel', 'blur'].forEach(n => window.addEventListener(n, walkStop)); walkEl.addEventListener('pointerleave', walkStop); walkEl.addEventListener('contextmenu', ev => ev.preventDefault());
+renderer.domElement.addEventListener('wheel', ev => { if (EYE) { walk(ev.deltaY < 0 ? 'f' : 'b', .3); ev.preventDefault(); } }, { passive:false });
+window.addEventListener('keydown', ev => { if (!EYE) return; const wk = { ArrowUp:'f', w:'f', W:'f', ArrowDown:'b', s:'b', S:'b', ArrowLeft:'l', a:'l', A:'l', ArrowRight:'r', d:'r', D:'r', PageUp:'u', e:'u', E:'u', PageDown:'d', q:'d', Q:'d' }[ev.key]; if (wk) { walk(wk, .25); ev.preventDefault(); } });
 function fit() { const a = stage.clientWidth / stage.clientHeight; return a < 1 ? Math.min(1.7, .5 / a + .5) : 1; }
 function frameView(v) { const b = v.box, dir = new THREE.Vector3(...v.pos).sub(new THREE.Vector3(...v.tgt)).normalize(), t = new THREE.Vector3((b[0] + b[2]) / 2, .5, (b[1] + b[3]) / 2); let dist = 40;
   const cr = renderer.domElement.getBoundingClientRect(), W = cr.width, H = cr.height, hd = document.querySelector('header').getBoundingClientRect(), db = dimBtn.getBoundingClientRect();
@@ -1574,12 +1606,13 @@ function frameView(v) { const b = v.box, dir = new THREE.Vector3(...v.pos).sub(n
   return { tgt:t, pos:t.clone().addScaledVector(dir, dist) }; }
 function go(v, instant) {
   labEl.classList.toggle('sm', v.id === 'overview'); L1.visible = !!v.roof; L0.visible = !v.roof; L1.position.y = 0; controls.autoRotate = false;
+  EYE = !!v.eye; walkEl.style.display = EYE ? 'flex' : 'none'; chips.style.display = EYE ? 'none' : ''; document.documentElement.classList.toggle('eye', EYE); controls.enableZoom = !EYE; document.getElementById('walkH').textContent = '1.60 m'; UP.visible = EYE; CUTBARS.forEach(m => { m.visible = !EYE; }); UP.position.y = -.012; camera.fov = EYE ? (stage.clientWidth < stage.clientHeight ? 80 : 62) : 20; camera.near = EYE ? .08 : 6; camera.updateProjectionMatrix(); controls.minDistance = EYE ? .3 : 10; controls.maxDistance = EYE ? 1.2 : 330; controls.maxPolarAngle = Math.PI * (EYE ? .58 : .45); controls.minPolarAngle = EYE ? Math.PI * .32 : 0; controls.rotateSpeed = EYE ? -.35 : 1;
   [...chips.children].forEach(b => { const on = b.dataset.id === v.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-  const fv = frameView(v), tgt = fv.tgt, pos = fv.pos;
+  const fv = v.eye ? { tgt:new THREE.Vector3(...v.tgt), pos:new THREE.Vector3(...v.pos) } : frameView(v), tgt = fv.tgt, pos = fv.pos;
   if (instant) { camera.position.copy(pos); controls.target.copy(tgt); controls.update(); return; }
   anim = { p0:camera.position.clone(), t0:controls.target.clone(), p1:pos, t1:tgt, s:performance.now(), d:1100 };
 }
-VIEWS.forEach(v => { const b = document.createElement('button'); b.textContent = v.t; b.dataset.id = v.id; if (v.roof || v.hl) b.className = 'roof'; b.onclick = () => go(v); chips.appendChild(b); });
+VIEWS.forEach(v => { const b = document.createElement('button'); b.textContent = v.t; b.dataset.id = v.id; if (v.roof || v.hl) b.className = 'roof'; if (v.eye) b.className = 'wide'; b.onclick = () => go(v); chips.appendChild(b); });
 window.GO = (id) => go(VIEWS.find(v => v.id === id), true);
 function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 window.addEventListener('resize', () => { resize(); const cur = VIEWS.find(v => chips.querySelector('.on') && chips.querySelector('.on').dataset.id === v.id); if (cur && !controls.autoRotate) {} }); resize(); go(VIEWS[0], true);
